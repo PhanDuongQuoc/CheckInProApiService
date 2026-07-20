@@ -1,0 +1,16 @@
+tools:
+  - name: get_all_employees
+    description: >
+      Lấy danh sách tất cả nhân viên
+    parameters:
+      type: object
+      properties: {}
+      
+  - name: get_all_departments
+    description: >
+      Lấy danh sách tất cả phòng ban
+    parameters:
+      type: object
+      properties: {}
+
+    

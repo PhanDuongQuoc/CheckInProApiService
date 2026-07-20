@@ -1,0 +1,15 @@
+appsettings.json
+appsettings.Development.json
+bin/
+obj/
+publish/
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+*.log
+.agents/
+.codexbuild/
+codex-write-test.txt
+CheckInProApiService.http
