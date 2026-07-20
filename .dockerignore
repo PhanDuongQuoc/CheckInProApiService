@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+.git/
+.vs/
+.vscode/
+.agents/
+.codexbuild/
+codex-write-test.txt
+CheckInProApiService.csproj.user
