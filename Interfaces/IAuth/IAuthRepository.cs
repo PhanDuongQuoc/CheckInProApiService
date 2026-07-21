@@ -9,6 +9,7 @@ namespace CheckInProApiService.Interfaces.IAuth
         Task<Role?> GetRoleByNameAsync(string name);
         Task CreateUserAsync(User user);
         Task UpdateLastLoginAsync(int userId);
+        Task UpdateChangePasswordAsync(int userId, string NewPassword);
     
     }   
 }
