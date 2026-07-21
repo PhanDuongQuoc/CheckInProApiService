@@ -11,5 +11,7 @@ publish/
 *.log
 .agents/
 .codexbuild/
+.codex-build-check/
+docs/
 codex-write-test.txt
 CheckInProApiService.http

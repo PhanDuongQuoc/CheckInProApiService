@@ -1,6 +1,6 @@
 # Huong dan cai dat moi truong, Database First va deploy .NET API len Render
 
-Tai lieu nay duoc viet theo dung flow cua du an hien tai: ASP.NET Core Web API, Entity Framework Core Database First, PostgreSQL va deploy len Render, khong can Docker.
+Tai lieu nay duoc viet theo dung flow cua du an hien tai: ASP.NET Core Web API, Entity Framework Core Database First, PostgreSQL va deploy len Render bang Dockerfile.
 
 ## 1. Muc tieu
 
@@ -12,6 +12,7 @@ Sau khi lam xong, ban se biet cach:
 - Sinh model va `DbContext` tu database co san
 - Chay thu local
 - Deploy len Render
+- Push source len GitHub
 - Tim domain public va mo Swagger
 
 ## 2. Cong nghe dung trong mau nay
@@ -21,6 +22,7 @@ Sau khi lam xong, ban se biet cach:
 - Entity Framework Core 8
 - Npgsql cho PostgreSQL
 - Render Web Service
+- Dockerfile de chay .NET tren Render
 
 ## 3. Cai dat moi truong
 
@@ -64,7 +66,11 @@ Ban can co:
 
 ### 3.4. Tao tai khoan Render
 
-Ban can co tai khoan Render va mot repo GitHub de Render lay source deploy.
+Ban can co:
+
+- tai khoan Render
+- tai khoan GitHub
+- mot repo GitHub de Render lay source deploy
 
 ### 3.5 Thiet lap chatbox
 
@@ -221,61 +227,132 @@ https://localhost:xxxx/swagger
   - DTO de tra API
   - service/business logic
 
-## 12. Chuan bi deploy len Render
+## 12. Chuan bi source truoc khi deploy len Render
 
-### 12.1. Day source len GitHub
+### 12.1. Tao `.gitignore`
 
-Render thuong deploy tu repo, vi vay ban nen push source len GitHub.
-
-### 12.2. Cau hinh Build va Start command
-
-Khi tao Web Service tren Render, dung:
-
-```text
-Build Command: dotnet restore MyApiService.csproj && dotnet publish MyApiService.csproj -c Release -o out
-Start Command: dotnet out/MyApiService.dll
-```
-
-Ban can doi:
-
-- `MyApiService.csproj`
-- `MyApiService.dll`
-
-theo ten project that cua ban.
-
-### 12.3. File `.renderignore` neu can
-
-Neu ban muon giam file khong can thiet trong context, co the tao:
+Vi source nay co file local va build artifact, nen tao `.gitignore` truoc khi push:
 
 ```gitignore
-bin
-obj
-publish
-.vs
-.vscode
+appsettings.json
+appsettings.Development.json
+bin/
+obj/
+publish/
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+*.log
+.agents/
+.codexbuild/
+codex-write-test.txt
+CheckInProApiService.http
 ```
 
-Khong bat buoc nhu Railway, nhung van nen bo cac thu muc build local.
+### 12.2. Tao `Dockerfile`
 
-## 13. Deploy bang Render
+Tinh den ngay `July 20, 2026`, Render khong co runtime native `.NET` trong dropdown `Language`, vi vay can deploy bang `Docker`.
 
-### 13.1. Tao Web Service
+Tao file `Dockerfile` trong root project:
 
-1. Dang nhap Render 
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY CheckInProApiService.csproj ./
+RUN dotnet restore CheckInProApiService.csproj
+
+COPY . ./
+RUN dotnet publish CheckInProApiService.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+
+COPY --from=build /app/publish ./
+
+ENV ASPNETCORE_ENVIRONMENT=Production
+
+CMD ["sh", "-c", "dotnet CheckInProApiService.dll --urls http://0.0.0.0:${PORT:-10000}"]
+```
+
+### 12.3. Tao `.dockerignore`
+
+```gitignore
+bin/
+obj/
+publish/
+.git/
+.vs/
+.vscode/
+.agents/
+.codexbuild/
+codex-write-test.txt
+CheckInProApiService.csproj.user
+```
+
+## 13. Push source len GitHub
+
+### 13.1. Tao repo GitHub
+
+1. Vao GitHub
+2. Chon `New repository`
+3. Dat ten repo
+4. Chon `Public` hoac `Private`
+5. Khong can tick `README`, `.gitignore`, `license`
+6. Bam `Create repository`
+
+### 13.2. Push source tu may len GitHub
+
+Trong thu muc project:
+
+```powershell
+git add .
+git commit -m "Initial commit"
+git remote add origin https://github.com/<username>/<repo>.git
+git branch -M main
+git push -u origin main
+```
+
+Neu ban dung branch khac `main`, co the giu branch do va deploy branch do tren Render.
+
+## 14. Deploy bang Render
+
+### 14.1. Ket noi GitHub voi Render
+
+1. Dang nhap Render
 2. Chon `New +`
 3. Chon `Web Service`
-4. Ket noi repo GitHub
-5. Chon repo cua ban
+4. Chon `Git Provider`
+5. Ket noi GitHub
+6. Neu co nhieu account, vao `Configure in GitHub`
+7. Cap quyen cho dung account GitHub chua repo
+8. Chon dung repo vua push
 
-### 13.2. Cau hinh service
+### 14.2. Chon source repo
+
+Neu Render hien repo cua account khac, khong nen chon nham.
+
+Can dam bao:
+
+- repo thuoc dung account GitHub cua ban
+- Render da duoc cap quyen truy cap repo do
+
+### 14.3. Cau hinh service tren Render
 
 Trong man hinh tao service:
 
-- Environment: `.NET`
-- Build Command: `dotnet restore MyApiService.csproj && dotnet publish MyApiService.csproj -c Release -o out`
-- Start Command: `dotnet out/MyApiService.dll`
+- `Name`: `CheckInProApiService` hoac ten ban muon
+- `Language`: `Docker`
+- `Branch`: branch ban vua push, vi du `main` hoac `production`
+- `Region`: chon khu vuc phu hop
+- `Root Directory`: de trong
+- `Dockerfile Path`: `Dockerfile`
 
-## 14. Bien moi truong va connection string tren Render
+Khong can `Build Command` va `Start Command` khi da dung `Dockerfile`.
+
+## 15. Bien moi truong va connection string tren Render
 
 Tot hon cho production.
 
@@ -289,19 +366,46 @@ Them bien:
 
 ```text
 ConnectionStrings__DefaultConnection=Host=...;Port=5432;Database=...;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true
+Jwt__Key=YOUR_JWT_SECRET_KEY
+Jwt__Issuer=MyAuthServer
+Jwt__Audience=CheckinProApp
+Gemini__ApiKey=YOUR_GEMINI_API_KEY
+Swagger__Enabled=true
 ```
 
 Luu y:
 
 - Trong .NET, dau `:` trong config duoc doi thanh `__`
 - `ConnectionStrings__DefaultConnection` se override gia tri trong `appsettings.json`
+- `Jwt__Key` lay tu `Jwt:Key`
+- `Jwt__Issuer` lay tu `Jwt:Issuer`
+- `Jwt__Audience` lay tu `Jwt:Audience`
+- `Gemini__ApiKey` lay tu `Gemini:ApiKey`
+- `Swagger__Enabled=true` de mo Swagger tren domain production
 
 Khuyen nghi:
 
-- local de trong `appsettings.json`
+- local de trong file local
 - production dung `Environment Variables` cua Render
+- khong commit secret that len git
+- neu secret da tung len git, nen doi lai secret do
 
-## 15. Tim link public cua API sau khi deploy
+## 16. Bam deploy lan dau
+
+Sau khi dien xong:
+
+1. Kiem tra lai `Dockerfile Path`
+2. Kiem tra lai branch
+3. Kiem tra lai cac `Environment Variables`
+4. Bam `Deploy Web Service`
+
+Render se:
+
+- clone repo tu GitHub
+- build Docker image tu `Dockerfile`
+- chay container va cap domain public
+
+## 17. Tim link public cua API sau khi deploy
 
 Sau khi deploy thanh cong:
 
@@ -315,7 +419,7 @@ Ban se nhan duoc domain kieu:
 https://your-service-name.onrender.com
 ```
 
-## 16. Mo Swagger tren Render
+## 18. Mo Swagger tren Render
 
 Neu da bat Swagger, mo:
 
@@ -329,7 +433,36 @@ Neu can:
 https://your-service-name.onrender.com/swagger/index.html
 ```
 
-## 17. Cau hinh Program.cs cho Render
+## 19. Moi lan cap nhat source thi deploy lai nhu the nao
+
+Sau lan dau, nhung lan deploy sau rat don gian:
+
+1. Sua code tren may
+2. Chay:
+
+```powershell
+git add .
+git commit -m "mo ta thay doi"
+git push
+```
+
+3. Render se tu dong detect commit moi
+4. Render tu build lai image va deploy lai
+
+Neu muon deploy lai ma khong can commit moi:
+
+1. Vao service tren Render
+2. Chon `Manual Deploy`
+3. Chon `Deploy latest commit`
+
+Neu chi thay doi secret:
+
+1. Vao `Environment`
+2. Sua bien moi truong
+3. Save
+4. Deploy lai hoac restart service neu can
+
+## 20. Cau hinh Program.cs cho Render
 
 Khi deploy sau reverse proxy nhu Render, nen them `ForwardedHeaders`:
 
@@ -351,19 +484,35 @@ if (app.Environment.IsDevelopment())
 }
 ```
 
-## 18. Cac loi thuong gap va cach xu ly
+## 21. Cac loi thuong gap va cach xu ly
 
-### Loi 1. Build fail do `dotnet publish`
+### Loi 1. Render khong co `.NET` trong dropdown `Language`
 
 Nguyen nhan:
 
-- builder publish khi chua restore package dung cach
+- Render hien tai khong ho tro `.NET` native trong giao dien tao Web Service
 
 Cach xu ly:
 
-- dat dung `dotnet restore ... && dotnet publish ...`
+- chon `Docker`
+- tao `Dockerfile`
+- deploy bang Docker image build tu repo
 
-### Loi 2. App chay nhung khong vao duoc database
+### Loi 2. Build fail tren Render
+
+Nguyen nhan:
+
+- chua push `Dockerfile`
+- `Dockerfile Path` sai
+- project file name sai
+
+Cach xu ly:
+
+- dam bao repo co `Dockerfile`
+- dam bao `Dockerfile Path` la `Dockerfile`
+- dam bao trong `Dockerfile` dung ten `CheckInProApiService.csproj`
+
+### Loi 3. App chay nhung khong vao duoc database
 
 Nguyen nhan:
 
@@ -377,22 +526,22 @@ Cach xu ly:
 - kiem tra host, port, user, password
 - thu them `SSL Mode=Require;Trust Server Certificate=true`
 
-### Loi 3. Khong vao duoc Swagger
+### Loi 4. Khong vao duoc Swagger
 
 Kiem tra:
 
-- da bat `Swagger:Enabled = true` chua
+- da them `Swagger__Enabled=true` tren Render chua
 - route co phai `/swagger` khong
 - app da deploy thanh cong chua
 
-### Loi 4. App chay nhung frontend goi bi CORS
+### Loi 5. App chay nhung frontend goi bi CORS
 
 Kiem tra:
 
 - domain frontend da duoc them vao `WithOrigins(...)` chua
 - browser console bao loi CORS hay auth
 
-## 19. Quy trinh mau de ap dung cho du an khac
+## 22. Quy trinh mau de ap dung cho du an khac
 
 Moi lan lam du an moi, ban co the di theo checklist sau:
 
@@ -404,14 +553,17 @@ Moi lan lam du an moi, ban co the di theo checklist sau:
 6. Dang ky `DbContext`
 7. Tao controller test
 8. Chay local va test Swagger
-9. Push source len GitHub
-10. Tao Web Service tren Render
-11. Them environment variables
-12. Deploy
-13. Test `/swagger`
-14. Chuyen connection string sang Render Environment Variables
+9. Tao `.gitignore`
+10. Tao `Dockerfile`
+11. Tao `.dockerignore`
+12. Push source len GitHub
+13. Tao Web Service tren Render
+14. Chon `Language = Docker`
+15. Them environment variables
+16. Deploy
+17. Test `/swagger`
 
-## 20. Lenh mau tong hop
+## 23. Lenh mau tong hop
 
 ### Tao project
 
@@ -452,20 +604,23 @@ dotnet run --launch-profile <ten-profile>
 
 ### Deploy Render
 
-```text
-Tao Web Service tren Render, ket noi GitHub repo, sau do nhap Build Command va Start Command.
+```powershell
+git add .
+git commit -m "update for render deploy"
+git push
 ```
 
-## 21. Khuyen nghi thuc te
+## 24. Khuyen nghi thuc te
 
 - Khong commit password that len source khi lam du an that
 - Dung DTO thay vi tra truc tiep entity scaffold
 - Tach business logic ra service
-- Production nen dung Render Environment Variables cho connection string
+- Production nen dung Render Environment Variables cho connection string, JWT va Gemini key
 - Nen bo `bin/obj` khoi source deploy
+- Nen co `Dockerfile` ro rang khi deploy .NET len Render
 - Neu deploy cloud, can than voi `UseHttpsRedirection()`
 
-## 22. Mau file nen co trong project
+## 25. Mau file nen co trong project
 
 ### `appsettings.json`
 
@@ -491,9 +646,11 @@ Tao Web Service tren Render, ket noi GitHub repo, sau do nhap Build Command va S
 }
 ```
 
-### `.renderignore`
+### `.gitignore`
 
 ```gitignore
+appsettings.json
+appsettings.Development.json
 bin
 obj
 publish
@@ -501,13 +658,35 @@ publish
 .vscode
 ```
 
-## 23. Ket luan
+### `Dockerfile`
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY CheckInProApiService.csproj ./
+RUN dotnet restore CheckInProApiService.csproj
+
+COPY . ./
+RUN dotnet publish CheckInProApiService.csproj -c Release -o /app/publish
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+
+COPY --from=build /app/publish ./
+
+ENV ASPNETCORE_ENVIRONMENT=Production
+
+CMD ["sh", "-c", "dotnet CheckInProApiService.dll --urls http://0.0.0.0:${PORT:-10000}"]
+```
+
+## 26. Ket luan
 
 Neu ban nho 4 diem nay, ban se deploy nhanh hon rat nhieu:
 
 1. Database First thi dung `dotnet ef dbcontext scaffold`
 2. Chay local on roi moi deploy
-3. Render can Build Command va Start Command ro rang
+3. Render hien tai can `Dockerfile` de chay `.NET`
 4. Nen dua secret sang Environment Variables thay vi de trong source
 
 Ban co the dung tai lieu nay lam mau cho cac du an .NET API khac voi PostgreSQL trong tuong lai.

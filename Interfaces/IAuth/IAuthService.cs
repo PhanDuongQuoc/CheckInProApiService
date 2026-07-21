@@ -6,7 +6,6 @@ namespace CheckInProApiService.Interfaces.IAuth
     {
         Task<RegisterResponse?> RegisterAsync(RegisterRequest request);
         Task<LoginResponse?> LoginAsync(LoginRequest request);
-
+        Task<ChangePasswordResponse> ChangePasswordAsync(string tokenEmail, string email, ChangePasswordRequest request);
     }
 }
-
